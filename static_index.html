@@ -586,12 +586,12 @@ function renderPayHistogram(values, fmtFn, s) {
   // samples) — simple alternating-height wasn't enough for that case.
   let markers = '';
   if (s) {
-    const marks = [['P25', s.p25], ['Median', s.median], ['P75', s.p75], ['P90', s.p90]]
+    const marks = [['P25', s.p25], ['P50', s.median], ['P75', s.p75], ['P90', s.p90]]
       .filter(([, v]) => v != null && v >= startEdge && v <= endEdge)
       .sort((a, b) => x(a[1]) - x(b[1]));
     const LEVEL_H = 15, LEVELS = 4, levelRightEdge = new Array(LEVELS).fill(-Infinity);
     marks.forEach(([lbl, v]) => {
-      const isMedian = lbl === 'Median';
+      const isMedian = lbl === 'P50';
       const cx = x(v);
       const text = `${lbl} ${fmtFn(v)}`;
       const halfW = text.length * 3.3 + 4; // rough half-width estimate for 11px text
@@ -648,7 +648,7 @@ function renderPayDistribution(s, mLabel) {
   }
   $('payDistKpis').innerHTML = `
     <div style="background:#fbeaf0; border-radius:10px; padding:14px;">
-      <div class="label" style="color:#72243e;">Median (P50)</div>
+      <div class="label" style="color:#72243e;">P50</div>
       <div style="font-size:32px;font-weight:600;line-height:1.1;color:#2b1a22;">${fmt(s.median)}</div>
       <div class="sub" style="font-size:12px;color:#8a6a76;margin-bottom:10px;">Average ${fmt(s.avg)} ${Math.abs(s.median - s.avg) / (s.avg || 1) > 0.02 ? (s.avg > s.median ? '(pulled up by outliers)' : '(pulled down by outliers)') : ''}</div>
       <div style="display:flex; flex-wrap:wrap; gap:18px; border-top:1px solid rgba(114,36,62,0.15); padding-top:10px;">
@@ -705,7 +705,7 @@ function render() {
   $('kpis').innerHTML = `
     <div class="panel kpi"><div class="label">Employees</div><div class="value">${rows.length.toLocaleString('en-IN')}</div><div class="who">${all.n.toLocaleString('en-IN')} with ${mLabel}</div></div>
     <div class="panel kpi min"><div class="label">Minimum ${mLabel}</div><div class="value" title="${inrFull(all.min)}">${kpiFmt(all.min)}</div><div class="who">${all.minEmp ? esc(all.minEmp.desig) : '—'}</div></div>
-    <div class="panel kpi"><div class="label">Average</div><div class="value" title="${inrFull(all.avg)}">${kpiFmt(all.avg)}</div><div class="who">Median ${kpiFmt(all.median)}</div></div>
+    <div class="panel kpi"><div class="label">Average</div><div class="value" title="${inrFull(all.avg)}">${kpiFmt(all.avg)}</div><div class="who">P50 ${kpiFmt(all.median)}</div></div>
     <div class="panel kpi max"><div class="label">Maximum ${mLabel}</div><div class="value" title="${inrFull(all.max)}">${kpiFmt(all.max)}</div><div class="who">${all.maxEmp ? esc(all.maxEmp.desig) : '—'}</div></div>`;
 
   const g = state.groupBy;
