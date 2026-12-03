@@ -391,6 +391,12 @@ function showRoleBanner(info) {
     b.style.color = '#6b21a8';
     b.style.border = '1px solid #e2c6f5';
     b.textContent = `👥 Team view — Sub Band ${info.maxSubBand} and below, excluding HR Costing Head`;
+  } else if (info.role === 'team-location') {
+    b.style.display = 'block';
+    b.style.background = '#f3e8ff';
+    b.style.color = '#6b21a8';
+    b.style.border = '1px solid #e2c6f5';
+    b.textContent = `👥📍 Team view — ${info.location} only, Sub Band ${info.maxSubBand} and below, excluding HR Costing Head`;
   } else {
     b.style.display = 'block';
     b.style.background = '#e6f7ee';

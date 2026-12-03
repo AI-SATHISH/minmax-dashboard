@@ -59,6 +59,14 @@ TEAM_PASS = os.environ.get("TEAM_PASS", "Urban@2026")
 TEAM_MAX_SUBBAND_RAW = os.environ.get("TEAM_MAX_SUBBAND", "8B")
 TEAM_EXCLUDE_COSTHEAD = "hr"
 
+# Location-scoped Team logins — same Sub-Band/HR-Costing-Head restriction as
+# the Team role above, but each one is also locked to a single city.
+TEAM_LOCATION_LOGINS = {
+    os.environ.get("TEAM_CHENNAI_USER", "Hrchn"): (os.environ.get("TEAM_CHENNAI_PASS", "hrchn"), "Chennai"),
+    os.environ.get("TEAM_HYDERABAD_USER", "Hrhyd"): (os.environ.get("TEAM_HYDERABAD_PASS", "hrhyd"), "Hyderabad"),
+    os.environ.get("TEAM_BENGALURU_USER", "Hrban"): (os.environ.get("TEAM_BENGALURU_PASS", "hrban"), "Bengaluru"),
+}
+
 app = Flask(__name__)
 app.secret_key = SECRET_KEY
 
@@ -199,6 +207,12 @@ def login():
             session["authed"] = True
             session["role"] = "team"
             return redirect("/")
+        for team_loc_user, (team_loc_pass, team_loc_city) in TEAM_LOCATION_LOGINS.items():
+            if u == team_loc_user and p == team_loc_pass:
+                session["authed"] = True
+                session["role"] = "team-location"
+                session["location"] = team_loc_city
+                return redirect("/")
         error = '<div class="err">Invalid username or password.</div>'
     return LOGIN_HTML.format(error=error)
 
@@ -230,8 +244,8 @@ def api_role():
     role = session.get("role", "admin")
     return jsonify({
         "role": role,
-        "maxSubBand": RESTRICTED_MAX_SUBBAND if role == "restricted" else (format_subband_cap(TEAM_MAX_SUBBAND) if role == "team" else None),
-        "location": session.get("location") if role == "location" else None,
+        "maxSubBand": RESTRICTED_MAX_SUBBAND if role == "restricted" else (format_subband_cap(TEAM_MAX_SUBBAND) if role in ("team", "team-location") else None),
+        "location": session.get("location") if role in ("location", "team-location") else None,
     })
 
 
@@ -331,6 +345,18 @@ def _row_visible(cells, sub_band_col_idx, band_col_idx, location_col_idx, costhe
             return False
         costhead_val = norm(cells.get(costhead_col_idx, "")) if costhead_col_idx else ""
         if costhead_val == TEAM_EXCLUDE_COSTHEAD:
+            return False
+    elif role == "team-location":
+        raw = cells.get(sub_band_col_idx) if sub_band_col_idx else cells.get(band_col_idx)
+        sb = sub_band_ordinal(raw)
+        if sb is None or sb > TEAM_MAX_SUBBAND:
+            return False
+        costhead_val = norm(cells.get(costhead_col_idx, "")) if costhead_col_idx else ""
+        if costhead_val == TEAM_EXCLUDE_COSTHEAD:
+            return False
+        allowed_substrings = LOCATION_MATCH.get(session.get("location", ""), [])
+        loc_val = norm(cells.get(location_col_idx, "")) if location_col_idx else ""
+        if not any(sub in loc_val for sub in allowed_substrings):
             return False
     return True
 
