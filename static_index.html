@@ -506,6 +506,7 @@ function percentile(sortedVals, p) {
   return sortedVals[lo] + (sortedVals[hi] - sortedVals[lo]) * (idx - lo);
 }
 
+let payDistBins = [];
 function renderPayHistogram(values, fmtFn, s) {
   // Vertical column histogram matching the reference design: bars colored
   // by whether they sit inside the P25–P75 "normal band" (main cluster,
@@ -526,14 +527,16 @@ function renderPayHistogram(values, fmtFn, s) {
   if (!width || !isFinite(width)) width = rawWidth || 1;
   const startEdge = Math.floor(min / width) * width;
   const bins = [];
-  for (let edge = startEdge; edge <= max; edge += width) bins.push({ lo: edge, hi: edge + width, count: 0 });
-  if (!bins.length) bins.push({ lo: min, hi: max, count: n });
-  values.forEach(v => {
+  for (let edge = startEdge; edge <= max; edge += width) bins.push({ lo: edge, hi: edge + width, count: 0, rows: [] });
+  if (!bins.length) bins.push({ lo: min, hi: max, count: n, rows: s && s.rows ? s.rows.slice() : [] });
+  values.forEach((v, i) => {
     let bi = Math.floor((v - startEdge) / width);
     if (bi < 0) bi = 0;
     if (bi >= bins.length) bi = bins.length - 1;
     bins[bi].count++;
+    if (s && s.rows && s.rows[i]) bins[bi].rows.push(s.rows[i]);
   });
+  payDistBins = bins;
   const maxCount = Math.max(...bins.map(b => b.count), 1);
   const endEdge = startEdge + bins.length * width;
 
@@ -555,15 +558,15 @@ function renderPayHistogram(values, fmtFn, s) {
     ? `<rect x="${x(Math.max(startEdge, s.p25)).toFixed(1)}" y="${T - 10}" width="${(x(Math.min(endEdge, s.p75)) - x(Math.max(startEdge, s.p25))).toFixed(1)}" height="${plotH + 10}" fill="${COL_PCT}" fill-opacity="0.12"/>`
     : '';
 
-  const bars = bins.map(b => {
+  const bars = bins.map((b, bi) => {
     if (!b.count) return '';
     const x0 = x(b.lo) + 1.5, x1 = x(b.hi) - 1.5;
     const isOutlier = s && s.p25 != null && s.p75 != null && (b.hi <= s.p25 || b.lo >= s.p75);
     const color = isOutlier ? COL_OUT : COL_MAIN;
     const labelTxt = `${fmtFn(b.lo)}–${fmtFn(b.hi)}`;
-    return `<g>
+    return `<g style="cursor:pointer" onclick="openPayDistBucket(${bi})">
       <rect x="${x0.toFixed(1)}" y="${y(b.count).toFixed(1)}" width="${Math.max(2, x1 - x0).toFixed(1)}" height="${(y(0) - y(b.count)).toFixed(1)}" rx="4" fill="${color}">
-        <title>${esc(labelTxt)}: ${b.count} employee(s)</title>
+        <title>${esc(labelTxt)}: ${b.count} employee(s) — click to see the list</title>
       </rect>
       <text x="${((x0 + x1) / 2).toFixed(1)}" y="${(y(b.count) - 6).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">${b.count}</text>
     </g>`;
@@ -616,6 +619,16 @@ function renderPayHistogram(values, fmtFn, s) {
     <span style="display:flex;align-items:center;gap:5px;"><i style="background:rgba(27,175,122,.15);border:1px solid ${COL_PCT};width:14px;height:10px;display:inline-block;"></i>P25–P75 normal band</span>
     <span style="display:flex;align-items:center;gap:5px;"><i style="background:${COL_PCT};width:2px;height:12px;display:inline-block;"></i>Percentile markers</span>
   </div>`;
+}
+
+// Click a Pay Distribution bar to see exactly which employees fall in that
+// pay bucket — reuses the same side-drawer as the table's Min/Max cells.
+function openPayDistBucket(bi) {
+  const b = payDistBins[bi];
+  if (!b || !b.rows.length) return;
+  const m = state.metric, mLabel = label(METRICS, m);
+  const bucketStats = stats(b.rows, m);
+  openDrawer(`Pay Distribution: ${fmt(b.lo)} – ${fmt(b.hi)} (${mLabel})`, bucketStats);
 }
 
 // Standalone dashboard panel version of the Pay Distribution chart — driven
