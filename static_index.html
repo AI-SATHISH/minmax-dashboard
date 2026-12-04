@@ -605,18 +605,12 @@ function renderPayHistogram(values, fmtFn, s) {
     const marks = [['P25', s.p25], ['P50', s.median], ['P75', s.p75], ['P90', s.p90]]
       .filter(([, v]) => v != null && v >= startEdge && v <= endEdge)
       .sort((a, b) => x(a[1]) - x(b[1]));
-    const LEVEL_H = 15, LEVELS = 4, levelRightEdge = new Array(LEVELS).fill(-Infinity);
     marks.forEach(([lbl, v]) => {
       const isMedian = lbl === 'P50';
       const cx = x(v);
-      const text = `${lbl} ${fmtFn(v)}`;
-      const halfW = text.length * 3.3 + 4; // rough half-width estimate for 11px text
-      let level = 0;
-      while (level < LEVELS - 1 && cx - halfW < levelRightEdge[level] + 6) level++;
-      levelRightEdge[level] = cx + halfW;
-      const ty = T - 14 - level * LEVEL_H;
-      markers += `<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${T - 10}" y2="${y(0)}" stroke="${COL_PCT}" stroke-width="${isMedian ? 2.5 : 1.5}" ${isMedian ? '' : 'stroke-dasharray="4 3"'}/>
-        <text x="${cx.toFixed(1)}" y="${ty}" text-anchor="middle" font-size="11" font-weight="${isMedian ? 700 : 500}" fill="#555">${esc(text)}</text>`;
+      markers += `<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${T - 10}" y2="${y(0)}" stroke="${COL_PCT}" stroke-width="${isMedian ? 2.5 : 1.5}" ${isMedian ? '' : 'stroke-dasharray="4 3"'}>
+        <title>${esc(lbl)} ${esc(fmtFn(v))}</title>
+      </line>`;
     });
   }
 
