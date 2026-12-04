@@ -352,16 +352,32 @@ function bucketOf(years) {
 }
 
 // ---- Load ----
+let currentRoleInfo = null;
 function load() {
   $('tableArea').innerHTML = '<div class="status">Loading data…</div>';
   fetch('/api/role', { credentials: 'same-origin' })
     .then(r => r.ok ? r.json() : null)
-    .then(roleInfo => { if (roleInfo) showRoleBanner(roleInfo); })
+    .then(roleInfo => { if (roleInfo) { currentRoleInfo = roleInfo; showRoleBanner(roleInfo); applyRecruiterLocationDefault(); } })
     .catch(() => {});
   fetch('/api/data', { credentials: 'same-origin' })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(onData)
     .catch(err => onError(err));
+}
+// For a login already locked to one city (location-restricted or team-location
+// roles), default the Pre Offer Check "Location" dropdown to that city instead
+// of "All Locations" — there's only ever one real option for them anyway, so
+// showing "All Locations" first is just a confusing extra click. Re-applied
+// both after the data loads and after the role check resolves, since the two
+// fetches can finish in either order.
+function applyRecruiterLocationDefault() {
+  const sel = document.getElementById('rLoc');
+  if (!sel || !currentRoleInfo || !currentRoleInfo.location) return;
+  const hasOpt = [...sel.options].some(o => o.value === currentRoleInfo.location);
+  if (hasOpt && sel.value !== currentRoleInfo.location) {
+    sel.value = currentRoleInfo.location;
+    sel.dispatchEvent(new Event('change'));
+  }
 }
 function showRoleBanner(info) {
   const b = $('roleBanner');
@@ -1050,6 +1066,7 @@ function initRecruiterTool() {
   $('rLoc').onchange = () => { refreshDept(); refreshBand(); refreshDesig(); };
   $('rDept').onchange = () => { refreshBand(); refreshDesig(); };
   $('rBand').onchange = () => { refreshDesig(); };
+  applyRecruiterLocationDefault();
 
   $('rCalcBtn').onclick = async () => {
     const loc = $('rLoc').value, dept = $('rDept').value, band = $('rBand').value, desig = $('rDesig').value;
